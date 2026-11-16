@@ -1,0 +1,40 @@
+<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="All FPGA logic runs on one core_clk; two crossings need synchronizers" font-family="Helvetica, Arial, sans-serif" font-size="13">
+<rect x="0" y="0" width="760" height="760" fill="#ffffff"/>
+<defs><marker id="clk-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3c4043"/></marker></defs>
+<text x="24" y="28" font-size="15" font-weight="600" fill="#1a1a1a">All FPGA logic runs on one core_clk; two crossings need synchronizers</text>
+<text x="24" y="48" font-size="11.5" fill="#5f6368">Clock domains, standalone FPGA (Artix-7 target / PYNQ-Z1 dev)</text>
+<rect x="224" y="236" width="507" height="392" rx="12" fill="none" stroke="#dadce0" stroke-width="1.25" stroke-dasharray="2 3"/>
+<rect x="14" y="332" width="202" height="104" rx="12" fill="none" stroke="#dadce0" stroke-width="1.25" stroke-dasharray="2 3"/>
+<g stroke="#3c4043" fill="none">
+<path d="M220 132V172" stroke-width="1.25" marker-end="url(#clk-arrow)"/>
+<path d="M220 228V248H340V268" stroke-width="1.5" marker-end="url(#clk-arrow)"/>
+<path d="M540 132V248H420V268" stroke-width="1.25" stroke-dasharray="4 4" marker-end="url(#clk-arrow)"/>
+<path d="M380 324V364" stroke-width="1.25" marker-end="url(#clk-arrow)"/>
+<path d="M380 420V460" stroke-width="1.25" marker-end="url(#clk-arrow)"/>
+<path d="M380 516V556" stroke-width="1.25" marker-end="url(#clk-arrow)"/>
+<path d="M380 612V652" stroke-width="1.25" marker-end="url(#clk-arrow)"/>
+<path d="M520 296H540V344H555" stroke-width="1.25" stroke-dasharray="4 4" marker-end="url(#clk-arrow)"/>
+<path d="M635 372V392H520" stroke-width="1.25" stroke-dasharray="4 4" marker-end="url(#clk-arrow)"/>
+<path d="M200 392H240" stroke-width="1.25" stroke-dasharray="4 4" marker-end="url(#clk-arrow)"/>
+<path d="M200 392H220V488H240" stroke-width="1.25" stroke-dasharray="4 4" marker-end="url(#clk-arrow)"/>
+<path d="M200 392H220V584H240" stroke-width="1.25" stroke-dasharray="4 4" marker-end="url(#clk-arrow)"/>
+</g>
+<text x="236" y="256" font-size="11.5" fill="#5f6368">core_clk domain</text>
+<text x="28" y="352" font-size="11.5" fill="#5f6368">PS/AXI domain (dev only)</text>
+<text x="430" y="248" text-anchor="middle" font-size="11.5" fill="#5f6368">CDC: 2-FF sync</text>
+<text x="115" y="454" text-anchor="middle" font-size="11.5" fill="#5f6368">crosses via CDC</text>
+<g font-weight="600" fill="#1a1a1a" text-anchor="middle">
+<g><rect x="70" y="76" width="300" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25" stroke-dasharray="4 4"/><text x="220" y="100">Board Oscillator</text><text x="220" y="118" font-size="11.5" font-weight="400" fill="#5f6368">100 MHz (external)</text></g>
+<g><rect x="390" y="76" width="300" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25" stroke-dasharray="4 4"/><text x="540" y="100">Trigger In</text><text x="540" y="118" font-size="11.5" font-weight="400" fill="#5f6368">TIA + Comparator (async, external)</text></g>
+<g><rect x="70" y="172" width="300" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25"/><text x="220" y="196">clk_gen (MMCM/PLL)</text><text x="220" y="214" font-size="11.5" font-weight="400" fill="#5f6368">-&gt; 250-400 MHz core_clk</text></g>
+<g><rect x="240" y="268" width="280" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25"/><text x="380" y="292">trigger_capture</text><text x="380" y="310" font-size="11.5" font-weight="400" fill="#5f6368">2-FF Sync + Edge Detect</text></g>
+<g><rect x="240" y="364" width="280" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25"/><text x="380" y="388">delay_engine</text><text x="380" y="406" font-size="11.5" font-weight="400" fill="#5f6368">Coarse + Fine Delay (ODELAYE2)</text></g>
+<g><rect x="240" y="460" width="280" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25"/><text x="380" y="484">thermal_guard</text><text x="380" y="502" font-size="11.5" font-weight="400" fill="#5f6368">Duty-Cycle Monitor</text></g>
+<g><rect x="240" y="556" width="280" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25"/><text x="380" y="580">trigger_output_gen</text><text x="380" y="598" font-size="11.5" font-weight="400" fill="#5f6368">10-40 ns TTL Pulse Gen</text></g>
+<g><rect x="555" y="316" width="160" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25"/><text x="635" y="340">tdc_carry_chain</text><text x="635" y="358" font-size="11.5" font-weight="400" fill="#5f6368">CARRY4 self-test</text></g>
+<g><rect x="30" y="364" width="170" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25" stroke-dasharray="4 4"/><text x="115" y="388">axi_reg_bank</text><text x="115" y="406" font-size="11.5" font-weight="400" fill="#5f6368">PS config (dev only)</text></g>
+<g><rect x="240" y="652" width="280" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25" stroke-dasharray="4 4"/><text x="380" y="676">GaN Driver + Laser Diode</text><text x="380" y="694" font-size="11.5" font-weight="400" fill="#5f6368">external, outside any clock domain</text></g>
+</g>
+<text x="24" y="724" font-size="11.5" fill="#5f6368">Dashed boxes = external, off-chip, or PYNQ dev-only.</text>
+<text x="24" y="742" font-size="11.5" fill="#5f6368">Dashed arrows = async signal or clock-domain crossing requiring synchronization.</text>
+</svg>

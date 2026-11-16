@@ -1,0 +1,31 @@
+<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="External trigger flows through sync, delay, and gating logic to the laser diode" font-family="Helvetica, Arial, sans-serif" font-size="13">
+<rect x="0" y="0" width="760" height="760" fill="#ffffff"/>
+<defs><marker id="sig-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3c4043"/></marker></defs>
+<text x="24" y="28" font-size="15" font-weight="600" fill="#1a1a1a">External trigger flows through sync, delay, and gating logic to the laser diode</text>
+<text x="24" y="48" font-size="11.5" fill="#5f6368">LiDAR spoofer signal path, standalone FPGA (Artix-7 target / PYNQ-Z1 dev)</text>
+<g stroke="#3c4043" stroke-width="1.25" fill="none">
+<path d="M380 132V172" marker-end="url(#sig-arrow)"/>
+<path d="M380 228V268" marker-end="url(#sig-arrow)"/>
+<path d="M380 324V364" marker-end="url(#sig-arrow)"/>
+<path d="M380 420V460" marker-end="url(#sig-arrow)"/>
+<path d="M380 516V556" marker-end="url(#sig-arrow)"/>
+<path d="M380 612V652" marker-end="url(#sig-arrow)"/>
+<path d="M520 200H540V248H560" stroke-dasharray="4 4" marker-end="url(#sig-arrow)"/>
+<path d="M645 276V296H520" stroke-dasharray="4 4" marker-end="url(#sig-arrow)"/>
+<path d="M210 392H225V296H240" stroke-dasharray="4 4" marker-end="url(#sig-arrow)"/>
+<path d="M210 392H240" stroke-dasharray="4 4" marker-end="url(#sig-arrow)"/>
+<path d="M210 392H225V488H240" stroke-dasharray="4 4" marker-end="url(#sig-arrow)"/>
+</g>
+<g font-weight="600" fill="#1a1a1a" text-anchor="middle">
+<g><rect x="240" y="76" width="280" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25" stroke-dasharray="4 4"/><text x="380" y="100">Trigger In</text><text x="380" y="118" font-size="11.5" font-weight="400" fill="#5f6368">TIA + Comparator (external)</text></g>
+<g><rect x="240" y="172" width="280" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25"/><text x="380" y="196">trigger_capture</text><text x="380" y="214" font-size="11.5" font-weight="400" fill="#5f6368">2-FF Sync + Edge Detect</text></g>
+<g><rect x="240" y="268" width="280" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25"/><text x="380" y="292">delay_engine</text><text x="380" y="310" font-size="11.5" font-weight="400" fill="#5f6368">Coarse + Fine Delay (ODELAYE2)</text></g>
+<g><rect x="240" y="364" width="280" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25"/><text x="380" y="388">thermal_guard</text><text x="380" y="406" font-size="11.5" font-weight="400" fill="#5f6368">Duty-Cycle Monitor</text></g>
+<g><rect x="240" y="460" width="280" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25"/><text x="380" y="484">trigger_output_gen</text><text x="380" y="502" font-size="11.5" font-weight="400" fill="#5f6368">10-40 ns TTL Pulse Gen</text></g>
+<g><rect x="240" y="556" width="280" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25" stroke-dasharray="4 4"/><text x="380" y="580">GaN FET Driver</text><text x="380" y="598" font-size="11.5" font-weight="400" fill="#5f6368">EPC9126HC (external)</text></g>
+<g><rect x="240" y="652" width="280" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25" stroke-dasharray="4 4"/><text x="380" y="676">Laser Diode</text><text x="380" y="694" font-size="11.5" font-weight="400" fill="#5f6368">Output (external)</text></g>
+<g><rect x="560" y="220" width="170" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25"/><text x="645" y="244">tdc_carry_chain</text><text x="645" y="262" font-size="11.5" font-weight="400" fill="#5f6368">CARRY4 TDC (self-test)</text></g>
+<g><rect x="30" y="364" width="180" height="56" rx="8" fill="none" stroke="#3c4043" stroke-width="1.25" stroke-dasharray="4 4"/><text x="120" y="388">axi_reg_bank</text><text x="120" y="406" font-size="11.5" font-weight="400" fill="#5f6368">PS config (dev only)</text></g>
+</g>
+<text x="24" y="732" font-size="11.5" fill="#5f6368">Dashed = external component or PYNQ dev-only path</text>
+</svg>
