@@ -49,3 +49,38 @@ docs/
     signal_path.svg
     clock_domains.svg
 ```
+
+## Running Icarus Verilog simulations
+
+Install GNU Make on Windows, for example with Chocolatey:
+
+```powershell
+choco install make
+```
+
+The Makefile under `sim/` contains all simulation configuration and compiles the RTL and selected testbench:
+
+```powershell
+cd sim
+make sanity
+make TEST=../tests/sanity/continuous_fire/fire_cont_tb.sv sanity
+make TEST=../tests/sanity/other_module/other_tb.sv TOP=other_tb sanity
+make clean
+```
+
+The test settings are grouped near the top of [sim/Makefile](/c:/Users/Kevin/ChipDesign/FPGA-Pulse-Injection-LiDAR-Spoofer/sim/Makefile):
+
+- `TEST` selects the testbench file.
+- `TOP` normally derives automatically from the testbench filename.
+- `RTL_FILES` optionally restricts compilation to selected RTL files.
+- `DEFINES` passes Icarus Verilog preprocessor defines.
+- `INCLUDE_DIRS` selects additional SystemVerilog include directories.
+
+Simulation files are isolated under `sim/behav/<testbench>/`. Each testbench produces:
+
+```text
+sim/behav/fire_cont_tb/fire_cont_tb.vvp
+sim/behav/fire_cont_tb/fire_cont_tb.vcd
+```
+
+For SystemVerilog `` `include `` headers, put shared `.svh` files in `include/`, then reference them with `` `include "filename.svh" ``. The Makefile already passes `include/` and `src/rtl/` to Icarus with `-I`.

@@ -3,7 +3,7 @@
 module fire_cont_tb;
 
     logic clk = 0;
-    logic rst_n = 0;
+    logic reset = 1;
     logic lidar_pulse_i = 0;
     logic spoof_pulse_o;
 
@@ -17,16 +17,16 @@ module fire_cont_tb;
         .SEQUENCE_DELAY(1)
     ) dut (
         .clk(clk),
-        .rst_n(rst_n),
+        .reset(reset),
         .lidar_pulse_i(lidar_pulse_i),
         .spoof_pulse_o(spoof_pulse_o)
     );
 
     initial begin
-        $dumpfile("fire_cont.vcd");
+        $dumpfile("behav/fire_cont_tb/fire_cont_tb.vcd");
         $dumpvars(0, fire_cont_tb);
 
-        #20 rst_n = 1;
+        #20 reset = 0;
 
         // Simulate a 8 ns comparator pulse from VLP-16
         #31 lidar_pulse_i = 1;

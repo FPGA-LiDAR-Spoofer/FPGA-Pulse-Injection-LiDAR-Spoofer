@@ -6,10 +6,15 @@ module fire_cont #(
     parameter int SEQUENCE_DELAY    = 10  // time between spoofing sequences
 )(
     input  logic clk,          // Fast system clock (e.g., 250 MHz -> 4 ns period)
-    input  logic rst_n,        // Active-low reset
+    // input  logic rst_n,        // Active-low reset
+    input logic reset, // FOR TESTING
     input  logic lidar_pulse_i,   // Asynchronous digital pulse from comparator
     output logic spoof_pulse_o  // Trigger pulse to laser diode
 );
+
+// FOR TESTING
+logic rst_n;
+assign rst_n = ~reset;
 
 // -------------------------------------------------------------------------
 // 2-FF Synchronizer & Rising-Edge Detector
