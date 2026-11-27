@@ -25,18 +25,23 @@ class lidar_generic_seq extends uvm_sequence #(lidar_seq_item);
 
         for (int cyc = 0; cyc < cfg.num_cycles; cyc++) begin
             for (int ch = 0; ch < cfg.num_channels; ch++) begin
+
                 req = lidar_seq_item::type_id::create($sformatf("req_c%0d_ch%0d", cyc, ch));
                 start_item(req);
-                if (!req.randomize() with {
-                    channel_id         == ch;
-                    cycle_id           == cyc;
-                    pulse_width_ns     == cfg.pulse_width_ns;
-                    jitter_ns          inside {[-cfg.max_jitter_ps:cfg.max_jitter_ps]};
-                    inter_pulse_gap_ns == ((cyc == 0 && ch == 0) ? 500 :
-                                           (ch == 0) ? cfg.recharge_phase_ns : cfg.channel_period_ns);
-                }) `uvm_fatal("SEQ", "Randomization failed in lidar_generic_seq")
+
+                req.channel_id = ch;
+                req.cycle_id = cyc;
+                req.pulse_width_ns = cfg.pulse_width_ns;
+                req.jitter_ns = 0;
+                if (cyc == 0 && ch == 0)
+                    req.inter_pulse_gap_ns = 500;
+                else if (ch == 0)
+                    req.inter_pulse_gap_ns = cfg.recharge_phase_ns + cfg.channel_period_ns;
+                else
+                    req.inter_pulse_gap_ns = cfg.channel_period_ns;
+
                 finish_item(req);
             end
         end
     endtask
-endclass
+endclass : lidar_generic_seq

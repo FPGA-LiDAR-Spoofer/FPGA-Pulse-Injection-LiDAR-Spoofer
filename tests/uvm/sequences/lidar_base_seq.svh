@@ -22,4 +22,4 @@ class lidar_base_seq extends uvm_sequence #(lidar_seq_item);
         void'(reset_pkt.randomize() with {reset_pkt.reset==1;});
         finish_item(reset_pkt);
     endtask: body
-endclass : register_file_base_seq
+endclass : lidar_base_seq

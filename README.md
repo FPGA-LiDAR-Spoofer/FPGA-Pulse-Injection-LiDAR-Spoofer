@@ -50,17 +50,17 @@ docs/
     clock_domains.svg
 ```
 
-## Running Icarus Verilog simulations
+## Simulation
 
-Install GNU Make on Windows, for example with Chocolatey:
+GNU Make is required for the targets below. On Windows, use Git Bash (MINGW64) with GNU Make. Install Make from PowerShell, then reopen Git Bash:
 
 ```powershell
-choco install make
+winget install --exact --id GnuWin32.Make
 ```
 
-The Makefile under `sim/` contains all simulation configuration and compiles the RTL and selected testbench:
+The RTL sanity target uses Icarus Verilog, which must also be installed and on `PATH`:
 
-```powershell
+```bash
 cd sim
 make sanity
 make TEST=../tests/sanity/continuous_fire/fire_cont_tb.sv sanity
@@ -68,19 +68,23 @@ make TEST=../tests/sanity/other_module/other_tb.sv TOP=other_tb sanity
 make clean
 ```
 
-The test settings are grouped near the top of [sim/Makefile](/c:/Users/Kevin/ChipDesign/FPGA-Pulse-Injection-LiDAR-Spoofer/sim/Makefile):
+### UVM simulation
 
-- `TEST` selects the testbench file.
-- `TOP` normally derives automatically from the testbench filename.
-- `RTL_FILES` optionally restricts compilation to selected RTL files.
-- `DEFINES` passes Icarus Verilog preprocessor defines.
-- `INCLUDE_DIRS` selects additional SystemVerilog include directories.
+The UVM target requires AMD/Xilinx Vivado Simulator (XSim) and its UVM library; GNU Make alone is not sufficient. For Windows, use the Windows Vivado installation from Git Bash and add Vivado's `bin` directory to `PATH` (replace the example version/path with your installation):
 
-Simulation files are isolated under `sim/behav/<testbench>/`. Each testbench produces:
-
-```text
-sim/behav/fire_cont_tb/fire_cont_tb.vvp
-sim/behav/fire_cont_tb/fire_cont_tb.vcd
+```bash
+export PATH="/c/Xilinx/Vivado/2022.2/bin:$PATH"
+command -v xvlog
+make -C sim uvm
 ```
 
-For SystemVerilog `` `include `` headers, put shared `.svh` files in `include/`, then reference them with `` `include "filename.svh" ``. The Makefile already passes `include/` and `src/rtl/` to Icarus with `-I`.
+`make uvm` is also supported from a native Vivado/Windows command shell, and from Linux with a Linux Vivado installation. WSL cannot use the Windows Vivado executables as if they were Linux tools. The Git Bash/MSYS flow currently runs the testbench's default `vlp16_sanity_test` at `UVM_MEDIUM`; XSim's Windows batch wrapper does not reliably accept test/verbosity overrides through MSYS. The Makefile rejects non-default overrides there rather than silently ignoring them.
+
+The test settings are grouped near the top of [sim/Makefile](sim/Makefile):
+
+- `TEST` selects the Icarus testbench; `TOP` normally derives from its filename.
+- `RTL_FILES` optionally restricts Icarus RTL sources.
+- `DEFINES` passes preprocessor defines; `INCLUDE_DIRS` selects include directories.
+- `UVM_TEST` and `UVM_VERBOSITY` select the UVM test and verbosity where the simulator shell supports runtime plusargs.
+
+Build outputs are isolated under `sim/behav/`. `make clean` removes its contents. UVM is an optional Vivado-dependent flow; the Icarus sanity target is the open-source simulator path.

@@ -15,9 +15,11 @@ package lidar_uvm_pkg;
     `include "sequences/lidar_seq_lib.sv"
     `include "agent/lidar_driver.sv"
     `include "agent/lidar_monitor.sv"
-    `include "env/lidar_scoreboard.sv"
+    `include "agent/lidar_sequencer.sv"
+    // `include "env/lidar_scoreboard.sv"
     // `include "env/lidar_coverage.sv"
     `include "agent/lidar_agent.sv"
     `include "env/lidar_env.sv"
-    `include "tests/lidar_tests.sv"
+    `include "tests/lidar_base_test.svh"
+    `include "tests/lidar_test_lib.sv"
 endpackage

@@ -23,14 +23,14 @@ class lidar_seq_item extends uvm_sequence_item;
     //--------------------------------------------
     constraint c_defaults {
         channel_id     < 256;
-        pulse_width_ps inside {[1:1000]};   // 1 ns to 100 ns
-        jitter_ps      inside {[-5000:5000]}; // +/- 500 ns max
+        pulse_width_ns inside {[1:100]};
+        jitter_ns      inside {[-5000:5000]};
     }
 
     //--------------------------------------------
     // Constructor
     //--------------------------------------------
-    function new(string name = "register_file_seq_item");
+    function new(string name = "lidar_seq_item");
         super.new(name);
     endfunction: new
 

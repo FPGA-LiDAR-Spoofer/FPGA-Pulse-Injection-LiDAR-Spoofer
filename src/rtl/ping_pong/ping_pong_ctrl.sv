@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 
-module ping_pong_crtl #(
+module ping_pong_ctrl #(
     parameter int DELAY_TICKS       = 0,
     parameter int PULSE_WIDTH_TICKS = 2,
     parameter int COOLDOWN_TICKS    = 250
