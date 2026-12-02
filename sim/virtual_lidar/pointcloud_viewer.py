@@ -1,5 +1,5 @@
 """
-visualize_cloud.py
+pointcloud_viewer.py
 
 Interactive 3-panel Matplotlib viewer for points.csv produced by virtual_receiver.py.
 Plots REAL background returns in gray and SPOOF points colored by channel ID.

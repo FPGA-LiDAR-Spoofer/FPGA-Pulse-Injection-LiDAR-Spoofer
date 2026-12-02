@@ -48,6 +48,10 @@ docs/
   diagrams/
     signal_path.svg
     clock_domains.svg
+sim/
+  Makefile
+  virtual_lidar/       Offline trace receiver and visualization tools
+software/              Target-side runtime code only (PYNQ-Z1, Raspberry Pi, robot)
 ```
 
 ## Simulation

@@ -3,13 +3,13 @@ virtual_receiver.py
 
 Converts a Vivado UVM pulse trace CSV (LIDAR_TX + SPOOF_OUT) into:
   1. points.pcd      (ASCII PCD v0.7 for CloudCompare / Open3D / ROS)
-  2. points.csv      (Human-readable table for visualize_cloud.py)
+  2. points.csv      (Human-readable table for pointcloud_viewer.py)
   3. vlp16_scan.pcap (Native Velodyne VLP-16 packet capture for VeloView)
 
 Zero external dependencies (Python 3.8+ standard library only).
 
 Example:
-    python software/virtual_lidar/virtual_receiver.py \
+    python sim/virtual_lidar/virtual_receiver.py \
         --input sim/behav/uvm/uvm_pulse_trace.csv \
         --out-dir sim/behav/uvm/pointcloud \
         --sensor vlp16 \

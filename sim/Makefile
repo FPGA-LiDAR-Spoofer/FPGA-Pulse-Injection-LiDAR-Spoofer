@@ -58,7 +58,7 @@ UVM_TEST_ARGS_FILE := uvm_test_args.txt
 # =============================================================================
 # Python Virtual LiDAR Receiver Configuration (Point Cloud + VeloView PCAP)
 # =============================================================================
-PY_DIR          ?= ../software/virtual_lidar
+PY_DIR          ?= virtual_lidar
 SENSOR_PROFILE  ?= vlp16
 SPOOFER_DIST    ?= 0.0
 START_AZIMUTH   ?= 0.0
@@ -215,7 +215,7 @@ uvm-waves: check-vivado
 pointcloud: check-python
 	$(PYTHON) "$(PY_DIR)/virtual_receiver.py" $(RX_FLAGS)
 ifeq ($(PLOT),1)
-	$(PYTHON) "$(PY_DIR)/visualize_cloud.py" $(VIS_FLAGS)
+	$(PYTHON) "$(PY_DIR)/pointcloud_viewer.py" $(VIS_FLAGS)
 endif
 
 uvm-cloud: uvm pointcloud
