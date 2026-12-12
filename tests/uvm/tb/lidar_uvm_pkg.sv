@@ -17,7 +17,7 @@ package lidar_uvm_pkg;
     `include "agent/lidar_driver.sv"
     `include "agent/lidar_monitor.sv"
     `include "agent/lidar_sequencer.sv"
-    // `include "env/lidar_scoreboard.sv"
+    `include "env/lidar_scoreboard.sv"
     // `include "env/lidar_coverage.sv"
     `include "env/lidar_trace_logger.sv"
     `include "agent/lidar_agent.sv"

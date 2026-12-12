@@ -1,4 +1,4 @@
-.PHONY: all sanity uvm uvm-waves pointcloud uvm-cloud check-vivado check-python clean help
+.PHONY: all sanity uvm uvm-waves pointcloud uvm-cloud shape check-vivado check-python clean help
 
 # =============================================================================
 # Shared RTL Configuration
@@ -27,22 +27,14 @@ SANITY_TARGET   := $(SANITY_WORK_DIR)/$(TOP).vvp
 # =============================================================================
 # UVM Simulation Configuration (Vivado XSim)
 # =============================================================================
-UVM_TEST        ?= vlp16_sanity_test
 UVM_VERBOSITY   ?= UVM_MEDIUM
-UVM_TOP         ?= tb_top
 UVM_DIR         ?= ../tests/uvm
 UVM_IF          ?= $(UVM_DIR)/tb/lidar_if.sv
 UVM_PKG         ?= $(UVM_DIR)/tb/lidar_uvm_pkg.sv
-UVM_TB_TOP      ?= $(UVM_DIR)/tb/lidar_tb_top.sv
-UVM_RTL_FILES   ?= $(RTL_DIR)/ping_pong/sync_2ff.sv \
-                   $(RTL_DIR)/ping_pong/edge_detector.sv \
-                   $(RTL_DIR)/ping_pong/trigger_capture.sv \
-                   $(RTL_DIR)/ping_pong/firing_fsm.sv \
-                   $(RTL_DIR)/ping_pong/ping_pong_ctrl.sv
 UVM_TCL         ?= tcl/run_xsim.tcl
 USE_UNISIMS     ?= 0
 
-# Optional tb_top parameter overrides (leave blank to use tb_top defaults)
+# Optional parameter overrides (ping_pong DUT only; blank = tb_top defaults)
 DELAY_TICKS       ?=
 PULSE_WIDTH_TICKS ?=
 COOLDOWN_TICKS    ?=
@@ -52,8 +44,45 @@ XELAB           ?= xelab
 XSIM            ?= xsim
 
 UVM_WORK_DIR    := $(BUILD_DIR)/uvm
-UVM_SNAPSHOT    := $(UVM_TOP)_uvm_sim
 UVM_TEST_ARGS_FILE := uvm_test_args.txt
+
+# --- DUT registry -----------------------------------------------------------
+# DUT selects the UVM top, its RTL file set, its default test, and whether it
+# plays back a depth map. REQUIRED for any UVM target. Add an architecture by
+# adding one ifeq block below.
+UVM_GOALS := uvm uvm-cloud uvm-waves
+ifneq ($(filter $(UVM_GOALS),$(MAKECMDGOALS)),)
+  ifeq ($(strip $(DUT)),)
+    $(error DUT not set. Use DUT=ping_pong or DUT=delay_ctrl, e.g. 'make uvm DUT=delay_ctrl')
+  endif
+
+  ifeq ($(DUT),ping_pong)
+    DUT_TOP        := tb_top
+    DUT_TB_FILE    := $(UVM_DIR)/tb/lidar_tb_top.sv
+    DUT_RTL_FILES  := $(RTL_DIR)/sync_2ff.sv \
+                      $(RTL_DIR)/edge_detector.sv \
+                      $(RTL_DIR)/trigger_capture.sv \
+                      $(RTL_DIR)/ping_pong/firing_fsm.sv \
+                      $(RTL_DIR)/ping_pong/ping_pong_ctrl.sv
+    DUT_UVM_TEST   := vlp16_10cyc_test
+    DUT_USES_SHAPE := 0
+  else ifeq ($(DUT),delay_ctrl)
+    DUT_TOP        := lut_tb_top
+    DUT_TB_FILE    := $(UVM_DIR)/tb/lut_tb_top.sv
+    DUT_RTL_FILES  := $(RTL_DIR)/sync_2ff.sv \
+                      $(RTL_DIR)/edge_detector.sv \
+                      $(RTL_DIR)/trigger_capture.sv \
+                      $(RTL_DIR)/delay_lut.sv \
+                      $(RTL_DIR)/delay_ctrl/delay_ctrl.sv
+    DUT_UVM_TEST   := vlp16_50cyc_test
+    DUT_USES_SHAPE := 1
+  else
+    $(error Unknown DUT '$(DUT)'. Use DUT=ping_pong or DUT=delay_ctrl)
+  endif
+
+  DUT_SNAPSHOT := $(DUT_TOP)_uvm_sim
+  UVM_TEST    ?= $(DUT_UVM_TEST)
+endif
 
 # =============================================================================
 # Python Virtual LiDAR Receiver Configuration (Point Cloud + VeloView PCAP)
@@ -69,6 +98,26 @@ STREAM_UDP      ?= 0
 
 UVM_TRACE_CSV   := $(UVM_WORK_DIR)/uvm_pulse_trace.csv
 POINTCLOUD_DIR  := $(UVM_WORK_DIR)/pointcloud
+
+# =============================================================================
+# LUT-Driven Spoofer Depth Map (delay_ctrl DUT): shape_gen.py -> shape_lut.mem
+# =============================================================================
+SHAPE_OBJECT    ?= slab
+SHAPE_RANGE     ?= 8.0
+SHAPE_CYCLES    ?= 50
+SHAPE_CHANNELS  ?= 16
+LUT_MEM         := $(UVM_WORK_DIR)/shape_lut.mem
+
+SHAPE_CMD = $(PYTHON) "$(PY_DIR)/shape_gen.py" --object $(SHAPE_OBJECT) --range $(SHAPE_RANGE) \
+            --cycles $(SHAPE_CYCLES) --channels $(SHAPE_CHANNELS) --out "$(LUT_MEM)"
+
+# Depth-map step run inside the uvm target, selected by the DUT registry:
+# a no-op for DUTs that do not consume a LUT.
+ifeq ($(DUT_USES_SHAPE),1)
+  GEN_SHAPE = $(SHAPE_CMD)
+else
+  GEN_SHAPE = @echo "[$(DUT)] no depth map needed"
+endif
 
 # =============================================================================
 # Source Discovery & Flags
@@ -87,12 +136,15 @@ IVERILOG_INC   := $(foreach dir,$(INCLUDE_DIRS),-I$(dir))
 IVERILOG_FLAGS := -g2012 -s $(TOP) $(IVERILOG_INC) $(DEFINES)
 
 # Vivado flags (abspath prevents relative-path breakage after cd into behav/uvm)
-UVM_RTL_SOURCES_ABS := $(foreach file,$(UVM_RTL_FILES),"$(abspath $(file))")
-UVM_SOURCES_ABS     := $(foreach file,$(UVM_IF) $(UVM_PKG) $(UVM_TB_TOP),"$(abspath $(file))")
+UVM_RTL_SOURCES_ABS := $(foreach file,$(DUT_RTL_FILES),"$(abspath $(file))")
+UVM_SOURCES_ABS     := $(foreach file,$(UVM_IF) $(UVM_PKG) $(DUT_TB_FILE),"$(abspath $(file))")
 XVLOG_INC           := $(foreach dir,$(INCLUDE_DIRS) $(UVM_DIR),-i "$(abspath $(dir))")
 XVLOG_FLAGS         := -sv -L uvm $(XVLOG_INC) $(DEFINES)
 
+# Parameter generics apply to the ping_pong DUT only; the delay_ctrl DUT takes
+# its per-slot delay from shape_lut.mem, not from xelab generics.
 XELAB_GENERICS :=
+ifeq ($(DUT),ping_pong)
 ifneq ($(strip $(DELAY_TICKS)),)
 	XELAB_GENERICS += -generic_top "DELAY_TICKS=$(DELAY_TICKS)"
 endif
@@ -102,8 +154,9 @@ endif
 ifneq ($(strip $(COOLDOWN_TICKS)),)
 	XELAB_GENERICS += -generic_top "COOLDOWN_TICKS=$(COOLDOWN_TICKS)"
 endif
+endif
 
-XELAB_FLAGS := -debug typical -timescale 1ns/1ps -top $(UVM_TOP) -L uvm $(XELAB_GENERICS) -snapshot $(UVM_SNAPSHOT)
+XELAB_FLAGS := -debug typical -timescale 1ns/1ps -top $(DUT_TOP) -L uvm $(XELAB_GENERICS) -snapshot $(DUT_SNAPSHOT)
 ifeq ($(USE_UNISIMS),1)
 	XELAB_FLAGS += -top glbl -L unisims_ver
 endif
@@ -149,7 +202,7 @@ ifeq ($(OS),Windows_NT)
 		XSIM_CMD       = MSYS_NO_PATHCONV=1 cmd.exe /c $(XSIM).bat
 		# Vivado Windows .bat wrappers misparse key=value args when launched through MSYS/cmd.exe.
 		XSIM_TEST_ARGS =
-		LAUNCH_WAVES   = MSYS_NO_PATHCONV=1 cmd.exe /c start "" $(XSIM).bat --gui $(UVM_SNAPSHOT).wdb
+		LAUNCH_WAVES   = MSYS_NO_PATHCONV=1 cmd.exe /c start "" $(XSIM).bat --gui $(DUT_SNAPSHOT).wdb
 
 		ifneq ($(UVM_VERBOSITY),UVM_MEDIUM)
 			MSYS_UNSUPPORTED_ARGS := 1
@@ -166,7 +219,7 @@ ifeq ($(OS),Windows_NT)
 		XELAB_CMD      = $(XELAB)
 		XSIM_CMD       = $(XSIM)
 		XSIM_TEST_ARGS = -testplusarg "UVM_TESTNAME=$(UVM_TEST)" -testplusarg "UVM_VERBOSITY=$(UVM_VERBOSITY)"
-		LAUNCH_WAVES   = start "" $(XSIM) --gui $(UVM_SNAPSHOT).wdb
+		LAUNCH_WAVES   = start "" $(XSIM) --gui $(DUT_SNAPSHOT).wdb
 	endif
 else
 	PYTHON         ?= python3
@@ -178,7 +231,7 @@ else
 	XELAB_CMD       = $(XELAB)
 	XSIM_CMD        = $(XSIM)
 	XSIM_TEST_ARGS  = -testplusarg "UVM_TESTNAME=$(UVM_TEST)" -testplusarg "UVM_VERBOSITY=$(UVM_VERBOSITY)"
-	LAUNCH_WAVES    = $(XSIM) --gui $(UVM_SNAPSHOT).wdb &
+	LAUNCH_WAVES    = $(XSIM) --gui $(DUT_SNAPSHOT).wdb &
 endif
 
 # =============================================================================
@@ -204,10 +257,11 @@ ifeq ($(MSYS_UNSUPPORTED_ARGS),1)
 	@exit 1
 endif
 	@$(call mkdir_p,$(UVM_WORK_DIR))
+	$(GEN_SHAPE)
 	@echo -d UVM_TEST=$(UVM_TEST) > "$(UVM_WORK_DIR)/$(UVM_TEST_ARGS_FILE)"
 	cd "$(UVM_WORK_DIR)" && $(XVLOG_CMD) -f $(UVM_TEST_ARGS_FILE) $(XVLOG_FLAGS) $(UVM_RTL_SOURCES_ABS) $(UVM_SOURCES_ABS)
 	cd "$(UVM_WORK_DIR)" && $(XELAB_CMD) $(XELAB_FLAGS)
-	cd "$(UVM_WORK_DIR)" && $(XSIM_CMD) $(UVM_SNAPSHOT) $(XSIM_RUN_FLAGS) $(XSIM_TEST_ARGS)
+	cd "$(UVM_WORK_DIR)" && $(XSIM_CMD) $(DUT_SNAPSHOT) $(XSIM_RUN_FLAGS) $(XSIM_TEST_ARGS)
 
 uvm-waves: check-vivado
 	cd "$(UVM_WORK_DIR)" && $(LAUNCH_WAVES)
@@ -220,6 +274,11 @@ endif
 
 uvm-cloud: uvm pointcloud
 
+# Author the depth map only (delay_ctrl DUT). Independent of a UVM run.
+shape: check-python
+	@$(call mkdir_p,$(UVM_WORK_DIR))
+	$(SHAPE_CMD)
+
 clean:
 	@$(CLEAN)
 
@@ -230,20 +289,27 @@ help:
 	@echo "  make RTL_FILES='../src/rtl/ping_pong/ping_pong_ctrl.sv' sanity"
 	@echo "  make DEFINES='-DFAST_SIM=1' sanity"
 	@echo ""
-	@echo "=== UVM Tests (Vivado XSim) ==="
-	@echo "  make uvm"
-	@echo "  make uvm UVM_TEST=vlp16_wall_test DELAY_TICKS=650"
-	@echo "  make uvm UVM_VERBOSITY=UVM_HIGH"
-	@echo "  make uvm USE_UNISIMS=1   (enable glbl + unisims_ver for MMCM/ODELAYE2)"
-	@echo "  make uvm-waves           (open waveform .wdb in Vivado XSim GUI)"
+	@echo "=== UVM Tests (Vivado XSim) -- DUT is REQUIRED ==="
+	@echo "  DUT=ping_pong  -> ping_pong_ctrl   (default test: vlp16_10cyc_test)"
+	@echo "  DUT=delay_ctrl -> LUT depth map    (default test: vlp16_50cyc_test)"
+	@echo "  make uvm DUT=delay_ctrl"
+	@echo "  make uvm DUT=ping_pong UVM_TEST=vlp16_50cyc_test DELAY_TICKS=650"
+	@echo "  make uvm DUT=delay_ctrl UVM_VERBOSITY=UVM_HIGH"
+	@echo "  make uvm DUT=ping_pong USE_UNISIMS=1  (glbl + unisims_ver for MMCM/ODELAYE2)"
+	@echo "  make uvm-waves DUT=delay_ctrl         (open waveform .wdb in XSim GUI)"
 	@echo ""
 	@echo "=== Virtual LiDAR Point Cloud & VeloView PCAP (Python) ==="
-	@echo "  make uvm-cloud"
-	@echo "  make uvm-cloud UVM_TEST=vlp16_wall_sanity_test BG_WALL_M=30.0"
-	@echo "  make pointcloud SPOOFER_DIST=10.0 BG_WALL_M=30.0"
+	@echo "  make uvm-cloud DUT=delay_ctrl"
+	@echo "  make uvm-cloud DUT=delay_ctrl SHAPE_OBJECT=wall SHAPE_RANGE=15.0"
+	@echo "  make uvm-cloud DUT=ping_pong BG_WALL_M=30.0"
+	@echo "  make pointcloud SPOOFER_DIST=10.0 BG_WALL_M=30.0  (re-render last trace)"
 	@echo "  make pointcloud PLOT=0   (generate .pcd/.csv/.pcap without matplotlib)"
 	@echo "  make pointcloud SHOW_PLOT=0  (save PNG without opening GUI window)"
 	@echo "  make pointcloud STREAM_UDP=1 (stream live VLP-16 packets to 127.0.0.1:2368)"
+	@echo ""
+	@echo "=== Depth Map Authoring (delay_ctrl DUT) ==="
+	@echo "  make shape                   (write behav/uvm/shape_lut.mem only)"
+	@echo "  make shape SHAPE_OBJECT=slab SHAPE_RANGE=8.0 SHAPE_CYCLES=50"
 	@echo ""
 	@echo "=== Maintenance ==="
 	@echo "  make clean               (wipe behav/ contents while keeping the folder)"

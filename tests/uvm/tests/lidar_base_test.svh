@@ -19,11 +19,22 @@ class lidar_base_test extends uvm_test;
 
         cfg = lidar_cfg::type_id::create("cfg");
 
-        // Fetch compiled DUT parameters from tb_top
+        // Fetch compiled DUT parameters from the active top
         void'(uvm_config_db#(real)::get(this, "", "CLK_PERIOD_NS",     cfg.clk_period_ns));
         void'(uvm_config_db#(int)::get(this,  "", "DELAY_TICKS",       cfg.delay_ticks));
         void'(uvm_config_db#(int)::get(this,  "", "PULSE_WIDTH_TICKS", cfg.pulse_width_ticks));
         void'(uvm_config_db#(int)::get(this,  "", "COOLDOWN_TICKS",    cfg.cooldown_ticks));
+
+        // DUT capabilities (default: present, i.e. ping_pong). A top that lacks
+        // overlap_flag publishes HAS_OVERLAP_FLAG=0 so the monitor skips that thread.
+        begin
+            int has_overlap = 1;
+            int check_lut   = 0;
+            void'(uvm_config_db#(int)::get(this, "", "HAS_OVERLAP_FLAG", has_overlap));
+            void'(uvm_config_db#(int)::get(this, "", "CHECK_DEPTH_MAP",  check_lut));
+            cfg.has_overlap_flag = (has_overlap != 0);
+            cfg.check_depth_map  = (check_lut  != 0);
+        end
 
         // Let the selected UVM test apply its LiDAR sensor profile
         configure_sensor();

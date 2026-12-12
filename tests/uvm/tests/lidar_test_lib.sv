@@ -1,5 +1,9 @@
-class vlp16_sanity_test extends lidar_base_test;
-    `uvm_component_utils(vlp16_sanity_test)
+// Tests differ only in firing-cycle count (= azimuth arc swept = shots driven).
+// 16 shots/cycle: 10 cyc ~2deg smoke; 50 cyc = one full 800-slot depth-map frame;
+// 1808 cyc ~= one 360deg revolution. Spoofed geometry is NOT set here -- it comes
+// from SHAPE_* (delay_ctrl depth map) or DELAY_TICKS (ping_pong).
+class vlp16_10cyc_test extends lidar_base_test;
+    `uvm_component_utils(vlp16_10cyc_test)
 
     //--------------------------------------------
     // Constructor
@@ -29,10 +33,10 @@ class vlp16_sanity_test extends lidar_base_test;
     virtual function void configure_sensor();
         cfg.set_vlp16_profile(10);
     endfunction
-endclass : vlp16_sanity_test
+endclass : vlp16_10cyc_test
 
-class vlp16_wall_sanity_test extends lidar_base_test;
-    `uvm_component_utils(vlp16_wall_sanity_test)
+class vlp16_50cyc_test extends lidar_base_test;
+    `uvm_component_utils(vlp16_50cyc_test)
 
     //--------------------------------------------
     // Constructor
@@ -62,10 +66,10 @@ class vlp16_wall_sanity_test extends lidar_base_test;
     virtual function void configure_sensor();
         cfg.set_vlp16_profile(50);
     endfunction
-endclass : vlp16_wall_sanity_test
+endclass : vlp16_50cyc_test
 
-class vlp16_ring_sanity_test extends lidar_base_test;
-    `uvm_component_utils(vlp16_ring_sanity_test)
+class vlp16_revolution_test extends lidar_base_test;
+    `uvm_component_utils(vlp16_revolution_test)
 
     //--------------------------------------------
     // Constructor
@@ -95,4 +99,4 @@ class vlp16_ring_sanity_test extends lidar_base_test;
     virtual function void configure_sensor();
         cfg.set_vlp16_profile(1808);
     endfunction
-endclass : vlp16_ring_sanity_test
+endclass : vlp16_revolution_test

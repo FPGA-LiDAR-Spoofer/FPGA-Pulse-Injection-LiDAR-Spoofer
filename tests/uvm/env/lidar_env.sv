@@ -2,7 +2,7 @@ class lidar_env extends uvm_env;
     `uvm_component_utils(lidar_env)
 
     lidar_agent agt;
-    // lidar_scoreboard sb;
+    lidar_scoreboard scb;
     lidar_trace_logger logger;
 
     //--------------------------------------------
@@ -19,7 +19,7 @@ class lidar_env extends uvm_env;
         super.build_phase(phase);
 
         agt = lidar_agent::type_id::create("agt", this);
-        // scb = lidar_scoreboard::type_id::create("scb", this);
+        scb = lidar_scoreboard::type_id::create("scb", this);
         logger = lidar_trace_logger::type_id::create("logger", this);
     endfunction : build_phase
 
@@ -29,10 +29,10 @@ class lidar_env extends uvm_env;
     function void connect_phase(uvm_phase phase);
         super.connect_phase(phase);
 
-        // agt.mon.ap.connect(sb.ap_imp);
         if (agt.get_is_active() == UVM_ACTIVE) begin
             agt.drv.lidar_tx_ap.connect(logger.analysis_export);
         end
         agt.mon.ap.connect(logger.analysis_export);
+        agt.mon.ap.connect(scb.analysis_export);
     endfunction : connect_phase
 endclass : lidar_env

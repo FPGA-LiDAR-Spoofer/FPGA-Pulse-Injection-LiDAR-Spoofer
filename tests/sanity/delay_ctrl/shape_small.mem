@@ -1,0 +1,17 @@
+// delay_ctrl sanity depth map: DEPTH=8, 10-bit words { fire_en[9], tof_ticks[8:0] }
+// slot0: fire @ 10 ticks
+// slot1: no fire
+// slot2: fire @ 20 ticks
+// slot3: fire @ 5  ticks
+// slot4: no fire
+// slot5: fire @ 0  ticks (immediate)
+// slot6: fire @ 30 ticks
+// slot7: no fire
+20a
+000
+214
+205
+000
+200
+21e
+000

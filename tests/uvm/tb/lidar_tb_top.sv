@@ -52,6 +52,8 @@ module tb_top #(
         uvm_config_db#(int)::set(null, "*", "DELAY_TICKS",       DELAY_TICKS);
         uvm_config_db#(int)::set(null, "*", "PULSE_WIDTH_TICKS", PULSE_WIDTH_TICKS);
         uvm_config_db#(int)::set(null, "*", "COOLDOWN_TICKS",    COOLDOWN_TICKS);
+        // ping_pong_ctrl drives overlap_flag -> monitor watches it.
+        uvm_config_db#(int)::set(null, "*", "HAS_OVERLAP_FLAG",  1);
 
         run_test(`UVM_STRINGIFY(`UVM_TEST));
     end

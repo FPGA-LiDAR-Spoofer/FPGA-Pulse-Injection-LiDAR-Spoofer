@@ -4,6 +4,9 @@ class lidar_monitor extends uvm_monitor;
     virtual lidar_if monitor_vif;
     uvm_analysis_port #(lidar_seq_item) ap;
 
+    lidar_cfg monitor_cfg;
+    bit       sample_overlap = 1;   // gated by cfg.has_overlap_flag (ping_pong only)
+
     //--------------------------------------------
     // Constructor
     //--------------------------------------------
@@ -21,6 +24,10 @@ class lidar_monitor extends uvm_monitor;
         if (!uvm_config_db#(virtual lidar_if)::get(this, "", "vif", monitor_vif)) begin
             `uvm_fatal("MON", "Could not get virtual interface 'vif'")
         end
+
+        // Only watch overlap_flag if the DUT actually drives one.
+        if (uvm_config_db#(lidar_cfg)::get(this, "", "cfg", monitor_cfg))
+            sample_overlap = monitor_cfg.has_overlap_flag;
     endfunction : build_phase
 
     //--------------------------------------------
@@ -44,7 +51,7 @@ class lidar_monitor extends uvm_monitor;
         fork
             monitor_lidar_in_event();
             monitor_spoof_out_event();
-            monitor_overlap_event();
+            if (sample_overlap) monitor_overlap_event();
         join
     endtask : run_phase
 
