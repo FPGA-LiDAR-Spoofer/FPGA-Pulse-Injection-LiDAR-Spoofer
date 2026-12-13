@@ -18,16 +18,17 @@
 class lidar_scoreboard extends uvm_subscriber #(lidar_seq_item);
     `uvm_component_utils(lidar_scoreboard)
 
-    localparam int MAX_DEPTH  = 8192;
     localparam int SYNC_TICKS = 2;     // measured 2-FF sync + edge detect + FSM accept
 
     lidar_cfg cfg;
     bit       enabled = 0;
 
     // --- Expected behaviour: the depth map the DUT was given -----------------
+    // Sized at run time to the actual LUT_DEPTH, so a full-revolution frame
+    // (1808 cyc x 16 = 28928 slots) fits without a compile-time ceiling.
     int         depth = 800;
     string      depth_map_file = "shape_lut.mem";
-    logic [9:0] expected_map [0:MAX_DEPTH-1];   // [9]=fire_en, [8:0]=tof_ticks
+    logic [9:0] expected_map [];                // [9]=fire_en, [8:0]=tof_ticks
 
     // --- Timing model: how to judge a spoof's delay/width (from cfg) ---------
     typedef struct {
@@ -75,9 +76,10 @@ class lidar_scoreboard extends uvm_subscriber #(lidar_seq_item);
 
         void'(uvm_config_db#(int)::get(this,    "", "LUT_DEPTH",       depth));
         void'(uvm_config_db#(string)::get(this, "", "DEPTH_MAP_FILE",  depth_map_file));
-        if (depth > MAX_DEPTH)
-            `uvm_fatal("SCB", $sformatf("LUT_DEPTH %0d exceeds MAX_DEPTH %0d", depth, MAX_DEPTH))
+        if (depth < 1)
+            `uvm_fatal("SCB", $sformatf("LUT_DEPTH %0d is invalid (must be >= 1)", depth))
 
+        expected_map = new[depth];
         $readmemh(depth_map_file, expected_map);
         `uvm_info("SCB", $sformatf("Depth-map scoreboard enabled: %s (depth=%0d)",
                   depth_map_file, depth), UVM_LOW)

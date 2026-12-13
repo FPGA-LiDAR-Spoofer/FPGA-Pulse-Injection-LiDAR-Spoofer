@@ -39,6 +39,15 @@ class lidar_base_test extends uvm_test;
         // Let the selected UVM test apply its LiDAR sensor profile
         configure_sensor();
 
+        // Optional frame-width override: a LUT-backed top derives the firing
+        // cycle count from its depth-map DEPTH and publishes NUM_CYCLES, letting
+        // a wider map play back as more azimuth cycles without a new test class.
+        begin
+            int num_cycles_override = 0;
+            if (uvm_config_db#(int)::get(this, "", "NUM_CYCLES", num_cycles_override))
+                if (num_cycles_override > 0) cfg.num_cycles = num_cycles_override;
+        end
+
         // Broadcast cfg to other components
         uvm_config_db#(lidar_cfg)::set(null, "*", "cfg", cfg);
 

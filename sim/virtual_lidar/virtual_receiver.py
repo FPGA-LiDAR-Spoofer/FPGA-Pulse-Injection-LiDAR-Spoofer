@@ -341,11 +341,15 @@ def print_summary(
     points: List[Point3D],
     stats: ReceiverStats,
     pcap_packets: int,
+    uvm_test: str = "",
+    num_cycles: int = 0,
 ) -> None:
     """Print an easy-to-read summary report to the terminal."""
     spoof_pts = [p for p in points if p.source == "SPOOF"]
 
     print(f"\n========== VIRTUAL LIDAR RECEIVER SUMMARY ({sensor.name}) ==========")
+    print(f"  UVM Test                  : {uvm_test or 'unknown'}")
+    print(f"  Firing Cycles Run         : {num_cycles}")
     print(f"  LiDAR Shots Fired         : {stats.total_lidar_shots}")
     print(f"  DUT Spoof Pulses Emitted  : {stats.total_spoof_pulses}")
     print(f"  Spoof Points Recorded     : {stats.points_spoof_recorded}")
@@ -377,6 +381,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--input", "-i", type=Path, required=True, help="Path to uvm_pulse_trace.csv")
     parser.add_argument("--out-dir", "-o", type=Path, default=Path("pointcloud_out"), help="Output directory")
     parser.add_argument("--sensor", "-s", choices=sorted(SENSOR_PROFILES.keys()), default="vlp16")
+    parser.add_argument("--uvm-test", type=str, default="",
+                        help="UVM test name, printed in the summary (informational)")
     parser.add_argument("--spoofer-dist", type=float, default=0.0, help="LiDAR-to-spoofer distance in meters")
     parser.add_argument("--start-azimuth", type=float, default=0.0, help="Initial turret azimuth in degrees")
     parser.add_argument(
@@ -418,7 +424,9 @@ def main() -> None:
     save_points_csv(points, csv_path)
     pcap_packets = save_vlp16_pcap(cycles, pcap_path) if args.sensor == "vlp16" else 0
 
-    print_summary(sensor, points, stats, pcap_packets)
+    num_cycles = len({s.cycle_id for s in shots})
+    print_summary(sensor, points, stats, pcap_packets,
+                  uvm_test=args.uvm_test, num_cycles=num_cycles)
     print(f"Wrote PCD  : {pcd_path}")
     print(f"Wrote CSV  : {csv_path}")
     if pcap_packets > 0:

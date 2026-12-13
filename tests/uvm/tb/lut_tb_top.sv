@@ -7,10 +7,20 @@
 //
 // $readmemh resolves shape_lut.mem relative to the xsim run directory
 // (sim/behav/uvm), where the Makefile's shape-gen step writes it.
+// LUT_FRAME_DEPTH is generated next to shape_lut.mem by the depth-map generator
+// (lut_frame.svh) so the frame width can grow with the object without passing an
+// xelab generic (which cannot cross the Vivado .bat wrappers in Git Bash).
+`ifndef LUT_FRAME_DEPTH
+ `include "lut_frame.svh"
+`endif
+`ifndef LUT_FRAME_DEPTH
+ `define LUT_FRAME_DEPTH 800
+`endif
+
 module lut_tb_top #(
     parameter real   CLK_PERIOD_NS     = 4.0,              // 250 MHz -> 4 ns/tick
     parameter int    PULSE_WIDTH_TICKS = 3,                // 12 ns output pulse
-    parameter int    DEPTH             = 800,              // 50 cycles * 16 channels
+    parameter int    DEPTH             = `LUT_FRAME_DEPTH, // cycles * channels
     parameter string INIT_FILE         = "shape_lut.mem"
 );
     import uvm_pkg::*;
@@ -66,6 +76,10 @@ module lut_tb_top #(
         uvm_config_db#(int)::set(null, "*", "CHECK_DEPTH_MAP", 1);
         uvm_config_db#(int)::set(null, "*", "LUT_DEPTH",       DEPTH);
         uvm_config_db#(string)::set(null, "*", "DEPTH_MAP_FILE", INIT_FILE);
+        // Firing-cycle count follows the depth map: NUM_CYCLES = DEPTH / channels.
+        // A wider depth map (larger DEPTH generic) therefore plays back as more
+        // azimuth cycles, so wide objects fit without adding a new test.
+        uvm_config_db#(int)::set(null, "*", "NUM_CYCLES", DEPTH / 16);
 
         run_test(`UVM_STRINGIFY(`UVM_TEST));
     end

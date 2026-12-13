@@ -2,6 +2,8 @@
 
 Standalone FPGA LiDAR spoofer. Target: Artix-7/Spartan-7. Dev/self-test board: PYNQ-Z1/Z2 (Zynq-7000, same 7-series primitives).
 
+> **New here?** [ARCHITECTURE.md](ARCHITECTURE.md) explains the whole data flow (RTL → UVM → point cloud) from scratch, defines the terminology, and lists the VLP-16/FPGA reference constants.
+
 ## Architecture
 
 ![Signal path](docs/diagrams/signal_path.svg)
@@ -53,11 +55,15 @@ docs/
     clock_domains.svg
 sim/
   Makefile
-  virtual_lidar/       Offline trace receiver, point-cloud tools, shape_gen.py
+  virtual_lidar/       Offline trace receiver + point-cloud tools, and two depth-map
+                       generators: shape_gen.py (angle-space shapes) and
+                       object_to_delaymap.py (ray-traced 3D objects)
 tests/
-  sanity/              Icarus smoke tests
-  uvm/                 UVM testbench; tb/lidar_tb_top.sv (ping_pong), tb/lut_tb_top.sv (delay_ctrl)
+  sanity/              Icarus smoke tests (continuous_fire, delay_ctrl)
+  uvm/                 UVM testbench + depth-map scoreboard;
+                       tb/lidar_tb_top.sv (ping_pong), tb/lut_tb_top.sv (delay_ctrl)
 software/              Target-side runtime code only (PYNQ-Z1, Raspberry Pi, robot)
+ARCHITECTURE.md        Beginner-friendly walkthrough of the whole system
 ```
 
 Two spoofer architectures share the capture front-end and the UVM environment:
@@ -70,7 +76,7 @@ them with `DUT=ping_pong` or `DUT=delay_ctrl` (see Simulation).
 
 This project has separate RTL smoke-test, UVM simulation, and offline point-cloud workflows. Install only the tools needed for the workflow you plan to use.
 
-> **Scope:** These instructions cover simulation and offline trace post-processing only. They do not describe connecting to a physical LiDAR, programming an FPGA, or transmitting live packets. The scoreboard is currently disabled, so a clean simulation run is not proof of functional correctness or hardware safety.
+> **Scope:** These instructions cover simulation and offline trace post-processing only. They do not describe connecting to a physical LiDAR, programming an FPGA, or transmitting live packets. For `DUT=delay_ctrl` a depth-map scoreboard checks each slot's delay against the generated `.mem` and prints an `SCB_SUMMARY` with PASS/FAIL; a clean simulation is still not proof of hardware safety.
 
 ### Requirements
 
@@ -164,7 +170,7 @@ For `DUT=delay_ctrl`, the depth map (`shape_lut.mem`) is generated automatically
 
 Git Bash supports selecting `DUT` and `UVM_TEST`. It does not support non-default `UVM_VERBOSITY` or the `ping_pong` timing overrides (`DELAY_TICKS`, `PULSE_WIDTH_TICKS`, `COOLDOWN_TICKS`); the Makefile rejects those rather than silently ignoring them. Use a supported native Windows shell with GNU Make and Vivado on `PATH`, or Linux with Linux Vivado, for those settings.
 
-The trace logger writes `uvm_pulse_trace.csv` under `sim/behav/uvm/`. The scoreboard is not connected, so do not expect an `SCB_SUMMARY`; review the simulator output and trace instead. Successful completion confirms the test ran and the trace was written, but does not establish that the DUT meets functional requirements.
+The trace logger writes `uvm_pulse_trace.csv` under `sim/behav/uvm/`. For `DUT=delay_ctrl` the depth-map scoreboard is active: it compares each slot's spoof delay against the generated `shape_lut.mem` and prints an `SCB_SUMMARY: shots=… pass=… …` line plus a PASS/FAIL verdict. For `DUT=ping_pong` the scoreboard idles (no depth map to check against); review the simulator output and trace instead. A PASS confirms the DUT reproduced the depth map in simulation; it does not establish hardware safety.
 
 To open the waveform database after running the UVM simulation (same `DUT` you ran):
 
@@ -202,17 +208,56 @@ make -C sim uvm-cloud DUT=delay_ctrl PLOT=0
 
 `make -C sim pointcloud` can re-process an existing UVM trace without rerunning simulation (no `DUT` needed). A compatible point-cloud or packet-capture viewer is optional; it is not required to generate these files.
 
+### View in VeloView
+
+The `vlp16_scan.pcap` (VLP-16 profile) opens in [VeloView](https://www.paraview.org/veloview/) as if a real sensor recorded it.
+
+Load it:
+
+1. **File → Open** (or `Ctrl+O`) and select `sim/behav/uvm/pointcloud/vlp16_scan.pcap`.
+2. When prompted for a calibration/sensor, choose **Velodyne VLP-16** (`VLP-16.xml`).
+3. Press **Play** (or `Spacebar`) to run the capture; drag the timeline to scrub frames.
+
+Useful keybinds / controls:
+
+| Key / action | Does |
+| --- | --- |
+| `Spacebar` | Play / pause the capture |
+| Left-drag | Rotate the view |
+| Right-drag or scroll | Zoom |
+| Middle-drag | Pan |
+| `R` | Reset camera to fit all points |
+| `S` / `3` | Surface vs. point rendering (press `3` for a quick point-size toggle) |
+| `Ctrl+Spacebar` | Spreadsheet view (inspect per-point X/Y/Z, range, intensity) |
+
+If the cloud looks empty, it is usually the camera: press `R` to reframe, and confirm the timeline is not parked on an empty frame.
+
 ### Inject an object (`delay_ctrl`)
 
-With `DUT=delay_ctrl`, the spoofed geometry comes from a depth map in `delay_lut`, authored by `sim/virtual_lidar/shape_gen.py`. Each firing slot stores `{fire_en, tof_ticks}`, so `fire_en` carves the object's silhouette and `tof_ticks` sets its apparent range in that direction. The `SHAPE_*` settings drive the generator:
+With `DUT=delay_ctrl`, the spoofed geometry comes from a depth map in `delay_lut`. Each firing slot stores `{fire_en, tof_ticks}`, so `fire_en` carves the object's silhouette and `tof_ticks` sets its apparent range in that direction. Two generators can author it, selected by `SHAPE_SRC`:
+
+**`SHAPE_SRC=paint` (default) — `shape_gen.py`, fast angle-space shapes:**
 
 ```bash
 make -C sim uvm-cloud DUT=delay_ctrl SHAPE_OBJECT=slab SHAPE_RANGE=8.0
-make -C sim uvm-cloud DUT=delay_ctrl SHAPE_OBJECT=wall SHAPE_RANGE=15.0
+make -C sim uvm-cloud DUT=delay_ctrl SHAPE_OBJECT=sphere SHAPE_RANGE=12 SHAPE_DEPTH=6 SHAPE_SPAN=1.0
 make -C sim shape SHAPE_OBJECT=slab SHAPE_RANGE=8.0 SHAPE_CYCLES=50   # write shape_lut.mem only
 ```
 
-`SHAPE_OBJECT` is `slab` (a floating rectangular patch) or `wall` (fill the field of view). `SHAPE_RANGE` is the apparent distance in metres. The depth map is 800 slots = `SHAPE_CYCLES` × `SHAPE_CHANNELS` (50 × 16), so run the 50-cycle test (`delay_ctrl`'s default) to play back one full frame.
+`SHAPE_OBJECT` is `wall`, `slab`, `sphere`, `pyramid`, or `cone`. `SHAPE_RANGE` is the apparent distance in metres; `SHAPE_DEPTH` is how far a curved object bulges toward the sensor; `SHAPE_SPAN` (0..1) is the fraction of the field of view it fills.
+
+**`SHAPE_SRC=trace` — `object_to_delaymap.py`, geometrically-correct ray-traced objects:**
+
+```bash
+make -C sim uvm-cloud DUT=delay_ctrl SHAPE_SRC=trace OBJ_OBJECT=cone OBJ_DIST=6
+make -C sim uvm-cloud DUT=delay_ctrl SHAPE_SRC=trace OBJ_OBJECT=tree OBJ_DIST=11 OBJ_HEIGHT=5 OBJ_RADIUS=2.3 OBJ_POROSITY=0.35 SHAPE_CYCLES=200
+make -C sim uvm-cloud DUT=delay_ctrl SHAPE_SRC=trace OBJ_OBJECT=car OBJ_DIST=7 SENSOR_HEIGHT=0.4 SHAPE_CYCLES=180
+make -C sim uvm-cloud DUT=delay_ctrl SHAPE_SRC=trace OBJ_OBJECT=stopsign OBJ_DIST=4 SHAPE_CYCLES=120
+```
+
+This places a rigid 3D object (`cone`, `sphere`, `tree`, `car`, or `stopsign`) standing on the ground and ray-traces it, so a traffic cone renders with straight sides and a flat base and a car shows a body-plus-cabin silhouette (with wheels when close enough to resolve them). A `car` is a two-box side profile using fixed real-world dimensions. A `stopsign` is a flat octagonal plate on a thin pole, default US size (0.76 m), centred on the sensor horizon so the octagon resolves (set `OBJ_HEIGHT=2.5` for a realistic roadside mount, which needs standoff or it climbs above the top beam). A `tree` is a solid trunk under a *volumetric* canopy: rather than an opaque surface, the crown is a set of leaf-filled ellipsoid lobes and each beam's return is drawn from inside the volume by Beer–Lambert extinction, so returns scatter in depth, dense in the body and sparse at the soft edges — the fuzzy cloud a real LiDAR sees. Knobs: `OBJ_DIST` (forward distance, m), `OBJ_HEIGHT`, `OBJ_RADIUS`, `SENSOR_HEIGHT`. For the tree, `OBJ_POROSITY` (0..1) thins the canopy density (more gaps, softer edges), and `OBJ_SEED` varies the (reproducible) canopy shape.
+
+**Frame width (azimuth coverage).** One frame is `SHAPE_CYCLES` × `SHAPE_CHANNELS` slots and spans `SHAPE_CYCLES × ~0.2°` of azimuth — so the default 50 cycles cover only ~10°. Wide objects (a broadside car is ~4.4 m) need a wider frame: raise `SHAPE_CYCLES` (e.g. `180` ≈ 36°). The depth-map `DEPTH`, the LUT size, and the number of firing cycles all follow `SHAPE_CYCLES` automatically (via a generated `lut_frame.svh` header), and the simulation takes proportionally longer. The 50-cycle default plays back one standard frame for the smaller objects.
 
 ### Make settings and cleanup
 
@@ -222,7 +267,10 @@ The main settings are defined in [sim/Makefile](sim/Makefile):
 - `DUT` selects the UVM device under test (`ping_pong` or `delay_ctrl`); required for `uvm`, `uvm-cloud`, and `uvm-waves`.
 - `UVM_TEST` selects the UVM test (defaults per `DUT`).
 - `UVM_VERBOSITY` and the `ping_pong` `*_TICKS` overrides configure verbosity and DUT timing where supported by the shell.
-- `SHAPE_OBJECT`, `SHAPE_RANGE`, `SHAPE_CYCLES`, `SHAPE_CHANNELS` author the `delay_ctrl` depth map.
+- `SHAPE_SRC` picks the depth-map generator (`paint` = `shape_gen.py`, `trace` = `object_to_delaymap.py`).
+- `SHAPE_OBJECT`, `SHAPE_RANGE`, `SHAPE_DEPTH`, `SHAPE_SPAN`, `SHAPE_CYCLES`, `SHAPE_CHANNELS` author the painted depth map.
+- `OBJ_OBJECT` (`cone`/`sphere`/`tree`/`car`/`stopsign`), `OBJ_DIST`, `OBJ_HEIGHT`, `OBJ_RADIUS`, `SENSOR_HEIGHT` author the ray-traced depth map (`SHAPE_SRC=trace`); `OBJ_POROSITY` and `OBJ_SEED` shape the tree's foliage.
+- `SHAPE_CYCLES` also sets the azimuth frame width; raise it for wide objects (the LUT `DEPTH` and firing-cycle count follow automatically).
 - `PYTHON`, `PLOT`, and `SHOW_PLOT` configure Python post-processing.
 
 Run `make -C sim help` for the full list of targets and examples.

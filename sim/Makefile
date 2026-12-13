@@ -82,6 +82,19 @@ ifneq ($(filter $(UVM_GOALS),$(MAKECMDGOALS)),)
 
   DUT_SNAPSHOT := $(DUT_TOP)_uvm_sim
   UVM_TEST    ?= $(DUT_UVM_TEST)
+
+  # Firing-cycle count follows the selected test by default:
+  #   vlp16_<N>cyc_test     -> N
+  #   vlp16_revolution_test -> 1808 (one 360deg rotation)
+  # SHAPE_CYCLES=<n> on the command line overrides this.
+  TEST_CYCLES := $(patsubst vlp16_%cyc_test,%,$(UVM_TEST))
+  ifeq ($(TEST_CYCLES),$(UVM_TEST))
+    ifeq ($(UVM_TEST),vlp16_revolution_test)
+      TEST_CYCLES := 1808
+    else
+      TEST_CYCLES := 50
+    endif
+  endif
 endif
 
 # =============================================================================
@@ -100,16 +113,61 @@ UVM_TRACE_CSV   := $(UVM_WORK_DIR)/uvm_pulse_trace.csv
 POINTCLOUD_DIR  := $(UVM_WORK_DIR)/pointcloud
 
 # =============================================================================
-# LUT-Driven Spoofer Depth Map (delay_ctrl DUT): shape_gen.py -> shape_lut.mem
+# LUT-Driven Spoofer Depth Map (delay_ctrl DUT) -> shape_lut.mem
+#
+# Two generators, selected by SHAPE_SRC:
+#   paint (default) -> shape_gen.py          : fast angle-space shapes
+#                                              (wall/slab/sphere/pyramid/cone)
+#   trace           -> object_to_delaymap.py : ray-traced 3D objects, geometric
+#                                              (cone/sphere/tree/car/stopsign)
 # =============================================================================
-SHAPE_OBJECT    ?= slab
-SHAPE_RANGE     ?= 8.0
-SHAPE_CYCLES    ?= 50
+SHAPE_SRC       ?= paint
+# Defaults to the test's own cycle count (TEST_CYCLES, set in the DUT registry);
+# 50 when no UVM goal is on the command line (e.g. standalone `make shape`).
+TEST_CYCLES     ?= 50
+SHAPE_CYCLES    ?= $(TEST_CYCLES)
 SHAPE_CHANNELS  ?= 16
 LUT_MEM         := $(UVM_WORK_DIR)/shape_lut.mem
 
-SHAPE_CMD = $(PYTHON) "$(PY_DIR)/shape_gen.py" --object $(SHAPE_OBJECT) --range $(SHAPE_RANGE) \
-            --cycles $(SHAPE_CYCLES) --channels $(SHAPE_CHANNELS) --out "$(LUT_MEM)"
+# delay_ctrl LUT size = firing cycles x channels. Passed to xelab as the DEPTH
+# generic (sizes the BRAM and sets the firing cycle count), and the generators
+# emit exactly this many slots. Widen SHAPE_CYCLES to fit wider objects.
+LUT_DEPTH       := $(shell echo $$(( $(SHAPE_CYCLES) * $(SHAPE_CHANNELS) )))
+
+# -- paint generator knobs (shape_gen.py) --
+SHAPE_OBJECT    ?= slab
+SHAPE_RANGE     ?= 8.0
+SHAPE_DEPTH     ?= 3.0
+SHAPE_SPAN      ?= 0.5
+
+# -- trace generator knobs (object_to_delaymap.py) --
+OBJ_OBJECT      ?= cone
+OBJ_DIST        ?= 6.0
+OBJ_HEIGHT      ?= 0.75
+OBJ_RADIUS      ?= 0.25
+SENSOR_HEIGHT   ?= 1.0
+OBJ_POROSITY    ?= 0.0
+OBJ_SEED        ?= 1
+
+# The generators also emit lut_frame.svh (a `define LUT_FRAME_DEPTH) so the DUT
+# sizes its LUT and firing-cycle count to the depth map.
+LUT_FRAME_HDR   := $(UVM_WORK_DIR)/lut_frame.svh
+
+PAINT_CMD = $(PYTHON) "$(PY_DIR)/shape_gen.py" --object $(SHAPE_OBJECT) --range $(SHAPE_RANGE) \
+            --depth $(SHAPE_DEPTH) --span $(SHAPE_SPAN) --cycles $(SHAPE_CYCLES) \
+            --channels $(SHAPE_CHANNELS) --out "$(LUT_MEM)" --depth-header "$(LUT_FRAME_HDR)"
+
+TRACE_CMD = $(PYTHON) "$(PY_DIR)/object_to_delaymap.py" --object $(OBJ_OBJECT) \
+            --dist $(OBJ_DIST) --obj-height $(OBJ_HEIGHT) --obj-radius $(OBJ_RADIUS) \
+            --sensor-height $(SENSOR_HEIGHT) --porosity $(OBJ_POROSITY) --seed $(OBJ_SEED) \
+            --cycles $(SHAPE_CYCLES) --channels $(SHAPE_CHANNELS) \
+            --out "$(LUT_MEM)" --depth-header "$(LUT_FRAME_HDR)"
+
+ifeq ($(SHAPE_SRC),trace)
+  SHAPE_CMD = $(TRACE_CMD)
+else
+  SHAPE_CMD = $(PAINT_CMD)
+endif
 
 # Depth-map step run inside the uvm target, selected by the DUT registry:
 # a no-op for DUTs that do not consume a LUT.
@@ -138,11 +196,12 @@ IVERILOG_FLAGS := -g2012 -s $(TOP) $(IVERILOG_INC) $(DEFINES)
 # Vivado flags (abspath prevents relative-path breakage after cd into behav/uvm)
 UVM_RTL_SOURCES_ABS := $(foreach file,$(DUT_RTL_FILES),"$(abspath $(file))")
 UVM_SOURCES_ABS     := $(foreach file,$(UVM_IF) $(UVM_PKG) $(DUT_TB_FILE),"$(abspath $(file))")
-XVLOG_INC           := $(foreach dir,$(INCLUDE_DIRS) $(UVM_DIR),-i "$(abspath $(dir))")
+XVLOG_INC           := $(foreach dir,$(INCLUDE_DIRS) $(UVM_DIR) $(UVM_WORK_DIR),-i "$(abspath $(dir))")
 XVLOG_FLAGS         := -sv -L uvm $(XVLOG_INC) $(DEFINES)
 
-# Parameter generics apply to the ping_pong DUT only; the delay_ctrl DUT takes
-# its per-slot delay from shape_lut.mem, not from xelab generics.
+# ping_pong takes its timing from xelab generics; delay_ctrl takes its per-slot
+# delay from shape_lut.mem but sizes its LUT (and, via NUM_CYCLES, the firing
+# cycle count) from the DEPTH generic, so wider depth maps just work.
 XELAB_GENERICS :=
 ifeq ($(DUT),ping_pong)
 ifneq ($(strip $(DELAY_TICKS)),)
@@ -155,6 +214,9 @@ ifneq ($(strip $(COOLDOWN_TICKS)),)
 	XELAB_GENERICS += -generic_top "COOLDOWN_TICKS=$(COOLDOWN_TICKS)"
 endif
 endif
+# delay_ctrl's DEPTH is set via a generated header (lut_frame.svh), not a
+# generic, so it also works in Git Bash where generics cannot pass the .bat
+# wrappers.
 
 XELAB_FLAGS := -debug typical -timescale 1ns/1ps -top $(DUT_TOP) -L uvm $(XELAB_GENERICS) -snapshot $(DUT_SNAPSHOT)
 ifeq ($(USE_UNISIMS),1)
@@ -174,7 +236,8 @@ RX_FLAGS := --input "$(UVM_TRACE_CSV)" \
             --sensor $(SENSOR_PROFILE) \
             --spoofer-dist $(SPOOFER_DIST) \
             --start-azimuth $(START_AZIMUTH) \
-            --bg-wall-m $(BG_WALL_M)
+            --bg-wall-m $(BG_WALL_M) \
+            --uvm-test "$(UVM_TEST)"
 ifeq ($(STREAM_UDP),1)
 	RX_FLAGS += --stream-udp
 endif
