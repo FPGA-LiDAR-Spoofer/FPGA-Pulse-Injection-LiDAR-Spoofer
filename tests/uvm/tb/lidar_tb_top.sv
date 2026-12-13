@@ -1,15 +1,15 @@
 `timescale 1ns / 1ps
 
-module tb_top;
+module tb_top #(
+    parameter real CLK_PERIOD_NS     = 4.0,  // 250 MHz -> 4 ns/tick
+    parameter int  DELAY_TICKS       = 600,  // 2,400 ns -> ~16 m fake point in next slot
+    parameter int  PULSE_WIDTH_TICKS = 3,    // 12 ns output pulse width
+    parameter int  COOLDOWN_TICKS    = 250   // 1,000 ns cooldown
+);
     import uvm_pkg::*;
     import lidar_uvm_pkg::*;
     `include "uvm_macros.svh"
-
-    // --- Configurable DUT Parameters ---
-    localparam realtime CLK_PERIOD_NS = 4.0; // 250 MHZ = 4ns period
-    localparam int DELAY_TICKS        = 600;
-    localparam int PULSE_WIDTH_TICKS  = 3;
-    localparam int COOLDOWN_TICKS     = 250;
+    `define UVM_STRINGIFY(value) `"value`"
 
     // Clock Generation
     logic clk;
@@ -52,9 +52,11 @@ module tb_top;
         uvm_config_db#(int)::set(null, "*", "DELAY_TICKS",       DELAY_TICKS);
         uvm_config_db#(int)::set(null, "*", "PULSE_WIDTH_TICKS", PULSE_WIDTH_TICKS);
         uvm_config_db#(int)::set(null, "*", "COOLDOWN_TICKS",    COOLDOWN_TICKS);
+        // ping_pong_ctrl drives overlap_flag -> monitor watches it.
+        uvm_config_db#(int)::set(null, "*", "HAS_OVERLAP_FLAG",  1);
 
-        // Runs whichever test is passed via -testplusarg "UVM_TESTNAME=..."
-        run_test("vlp16_sanity_test");
+        run_test(`UVM_STRINGIFY(`UVM_TEST));
     end
 
+    `undef UVM_STRINGIFY
 endmodule : tb_top

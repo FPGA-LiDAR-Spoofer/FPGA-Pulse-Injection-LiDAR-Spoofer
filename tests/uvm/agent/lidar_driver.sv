@@ -2,12 +2,14 @@ class lidar_driver extends uvm_driver #(lidar_seq_item);
     `uvm_component_utils(lidar_driver)
 
     virtual lidar_if driver_vif;
+    uvm_analysis_port #(lidar_seq_item) lidar_tx_ap;
 
     //--------------------------------------------
     // Constructor
     //--------------------------------------------
     function new(string name, uvm_component parent);
         super.new(name, parent);
+        lidar_tx_ap = new("lidar_tx_ap", this);
     endfunction : new
 
     //--------------------------------------------
@@ -33,6 +35,7 @@ class lidar_driver extends uvm_driver #(lidar_seq_item);
     //--------------------------------------------
     task run_phase(uvm_phase phase);
         lidar_seq_item trans;
+        lidar_seq_item tx_evt;
         realtime wait_time_ns;
 
         // Initialize laser pulse to 0
@@ -54,6 +57,16 @@ class lidar_driver extends uvm_driver #(lidar_seq_item);
             `uvm_info("DRV", $sformatf("Driving pulse: ch=%0d cyc=%0d wait=%.2fns width=%.2fns",
                 trans.channel_id, trans.cycle_id, wait_time_ns, trans.pulse_width_ns), UVM_MEDIUM)
             driver_vif.lidar_pulse <= 1'b1;
+
+            // Broadcast ground-truth shot metadata for the Python Virtual Receiver
+            tx_evt = lidar_seq_item::type_id::create("tx_evt");
+            tx_evt.evt_type          = EVT_LIDAR_TX;
+            tx_evt.timestamp_ns      = $realtime;
+            tx_evt.measured_width_ns = trans.pulse_width_ns;
+            tx_evt.channel_id        = trans.channel_id;
+            tx_evt.cycle_id          = trans.cycle_id;
+            lidar_tx_ap.write(tx_evt);
+
             #( trans.pulse_width_ns * 1ns );
             driver_vif.lidar_pulse <= 1'b0;
 

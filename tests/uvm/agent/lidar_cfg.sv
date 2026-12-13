@@ -14,11 +14,15 @@ class lidar_cfg extends uvm_object;
     int      max_jitter_ps      = 0;           // +/- timing jitter or randomization bound (ps)
     bit      use_fingerprinting = 0;           // Hook for future coded/paired-pulse sequences
 
-    // --- DUT & Clock Parameters (populated from tb_top) ---
+    // --- DUT capability flags (set from the active top) ---
+    bit      has_overlap_flag   = 1;           // ping_pong exposes overlap_flag; delay_ctrl does not
+    bit      check_depth_map    = 0;           // delay_ctrl: scoreboard checks spoof vs shape_lut.mem
+
+    // --- DUT & Clock Parameters (populated from the top) ---
     real     clk_period_ns      = 4.0;         // 250 MHz default
-    int      delay_ticks        = 600;
-    int      pulse_width_ticks  = 3;
-    int      cooldown_ticks     = 250;
+    int      delay_ticks        = 600;         // ping_pong only (delay_ctrl uses per-slot LUT)
+    int      pulse_width_ticks  = 3;           // shared by both DUTs
+    int      cooldown_ticks     = 250;         // ping_pong only
     realtime sync_latency_ns    = 12.0;        // RTL 2-FF/3-FF sync + FSM overhead
     realtime delay_tol_ns       = 8.0;         // +/- async arrival quantization tolerance
     realtime max_duty_cycle_pct = 0.1;         // Laser diode thermal ceiling (%)
